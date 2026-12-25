@@ -92,6 +92,14 @@ jobs:
       - name: Start local Supabase (applies the migrations)
         run: supabase start -x "$SUPABASE_EXCLUDE"
 
+      - name: Stop Auth (it only had to create its tables; it must not run next to restored data)
+        run: |
+          set -eu
+          ids="$(docker ps -q --filter name=supabase_auth_)"
+          [ -n "$ids" ] || { echo "::error::Auth container not found"; exit 1; }
+          docker stop $ids > /dev/null
+          [ -z "$(docker ps -q --filter name=supabase_auth_)" ] || { echo "::error::Auth is still running"; exit 1; }
+
       - name: Syntax check of the scripts
         run: |
           set -eu
@@ -253,6 +261,14 @@ jobs:
       - name: Start throwaway Supabase at the backup's commit
         working-directory: ${{ runner.temp }}/backup-src
         run: supabase start -x "$SUPABASE_EXCLUDE"
+
+      - name: Stop Auth (it only had to create its tables; it must not run next to restored data)
+        run: |
+          set -eu
+          ids="$(docker ps -q --filter name=supabase_auth_)"
+          [ -n "$ids" ] || { echo "::error::Auth container not found"; exit 1; }
+          docker stop $ids > /dev/null
+          [ -z "$(docker ps -q --filter name=supabase_auth_)" ] || { echo "::error::Auth is still running"; exit 1; }
 
       - name: Decrypt, restore and check (counts only)
         run: |

@@ -162,11 +162,13 @@ If it fails (the failing line says which check):
 
 Run it on your own machine (for debugging; you need Docker, `brew install supabase/tap/supabase gnupg libpq`):
 ```
+mkdir -p supabase/.temp && gh api repos/supabase/auth/releases/latest --jq .tag_name > supabase/.temp/gotrue-version   # current Auth, like production
 supabase start                      # empty local database with all migrations (check out the backup's commit first if it is old)
 export BACKUP_PASSPHRASE='...'      # leading space keeps it out of shell history
 scripts/backup/restore-test.sh --file ~/Downloads/<backup>.zip \
   --target 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 supabase stop --no-backup
+rm supabase/.temp/gotrue-version    # back to the CLI's own Auth version
 ```
 Without a backup file you can try the whole pipeline with fake data: create a throwaway passphrase file, `scripts/backup/synthetic-backup.sh --source <same local URL> --out /tmp/x.gpg --passphrase-file <file>`, then run `restore-test.sh` on `/tmp/x.gpg` (the source database must be empty; the script empties it again afterwards).
 

@@ -158,7 +158,7 @@ show_log() {
   sed 's/^Type the target host to confirm: //' "$TMP/restore.log" > "$TMP/restore.view"
   grep -E '^(Decrypting|created_utc=|git_commit=|migration_version=|pg_dump=|server_major=|data_schemas=|Target host|Backup file|Restoring|Restore finished|restore: ERROR: (migration mismatch|decryption failed|backup incomplete|cannot))' "$TMP/restore.view" | sed 's/^/    /' || true
   sed -n -E 's/^(psql:([^ ]*:[0-9]+:)? )?(ERROR|FATAL): +/\3: /p' "$TMP/restore.view" | head -n 5 | while IFS= read -r line; do
-    if printf '%s\n' "$line" | grep -qE '^ERROR: (column "[a-z0-9_]+" of relation "[a-z0-9_.]+" does not exist|(relation|schema) "[a-z0-9_.]+" does not exist|permission denied (for|to) [a-z0-9_ "]+|duplicate key value violates unique constraint "[a-z0-9_]+")$'; then
+    if printf '%s\n' "$line" | grep -qE '^ERROR: (column "[a-z0-9_]+" of relation "[a-z0-9_.]+" does not exist|(relation|schema) "[a-z0-9_.]+" does not exist|null value in column "[a-z0-9_]+" of relation "[a-z0-9_.]+" violates not-null constraint|new row for relation "[a-z0-9_.]+" violates check constraint "[a-z0-9_]+"|permission denied (for|to) [a-z0-9_ "]+|duplicate key value violates unique constraint "[a-z0-9_]+")$'; then
       echo "    $line"; md "  - \`$line\`"
     else echo "    ${line%%:*}: (message hidden, it could quote data)"; fi
   done
