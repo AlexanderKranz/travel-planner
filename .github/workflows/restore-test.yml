@@ -76,8 +76,29 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
+      - name: Use the latest Auth release (production's auth tables are newer than the CLI's pinned ones)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # Hosted Supabase updates Auth by itself, and a new project (real restore) also starts on a current one.
+          # The backup names every auth column, so an older auth schema rejects it. The CLI reads this file.
+          v="$(gh api repos/supabase/auth/releases/latest --jq .tag_name)"
+          case "$v" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Unexpected Auth version"; exit 1 ;; esac
+          mkdir -p supabase/.temp
+          printf '%s' "$v" > supabase/.temp/gotrue-version
+          echo "Auth $v"
+
       - name: Start local Supabase (applies the migrations)
         run: supabase start -x "$SUPABASE_EXCLUDE"
+
+      - name: Stop Auth (it only had to create its tables; it must not run next to restored data)
+        run: |
+          set -eu
+          ids="$(docker ps -q --filter name=supabase_auth_)"
+          [ -n "$ids" ] || { echo "::error::Auth container not found"; exit 1; }
+          docker stop $ids > /dev/null
+          [ -z "$(docker ps -q --filter name=supabase_auth_)" ] || { echo "::error::Auth is still running"; exit 1; }
 
       - name: Syntax check of the scripts
         run: |
@@ -225,9 +246,29 @@ jobs:
             echo
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Use the latest Auth release (production's auth tables are newer than the CLI's pinned ones)
+        working-directory: ${{ runner.temp }}/backup-src
+        run: |
+          set -eu
+          # Hosted Supabase updates Auth by itself, and a new project (real restore) also starts on a current one.
+          # The backup names every auth column, so an older auth schema rejects it. The CLI reads this file.
+          v="$(gh api repos/supabase/auth/releases/latest --jq .tag_name)"
+          case "$v" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Unexpected Auth version"; exit 1 ;; esac
+          mkdir -p supabase/.temp
+          printf '%s' "$v" > supabase/.temp/gotrue-version
+          echo "Auth $v"
+
       - name: Start throwaway Supabase at the backup's commit
         working-directory: ${{ runner.temp }}/backup-src
         run: supabase start -x "$SUPABASE_EXCLUDE"
+
+      - name: Stop Auth (it only had to create its tables; it must not run next to restored data)
+        run: |
+          set -eu
+          ids="$(docker ps -q --filter name=supabase_auth_)"
+          [ -n "$ids" ] || { echo "::error::Auth container not found"; exit 1; }
+          docker stop $ids > /dev/null
+          [ -z "$(docker ps -q --filter name=supabase_auth_)" ] || { echo "::error::Auth is still running"; exit 1; }
 
       - name: Decrypt, restore and check (counts only)
         run: |

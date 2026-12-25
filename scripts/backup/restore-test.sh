@@ -151,10 +151,17 @@ awk '/^COPY /{name=$2; n=0; inb=1; next} inb && /^\\\.$/{print name, n; inb=0; n
 
 # ---- 3. restore with the real restore.sh ----
 # restore.sh asks to type the target host; we feed it. --prod-host is a dummy: the local-host rule above is the guard.
-# Output is filtered: psql errors can quote row values in DETAIL/CONTEXT, so only safe lines are shown.
+# Output is filtered: psql errors can quote row values, so only safe lines are shown. Error text is printed only
+# for messages that contain nothing but table, column and constraint names; any other error stays hidden.
+# psql prefixes errors from a file with "psql:<file>:<line>: ". The confirm prompt has no newline of its own.
 show_log() {
-  grep -E '^(Decrypting|created_utc=|git_commit=|migration_version=|pg_dump=|server_major=|data_schemas=|Target host|Backup file|Restoring|Restore finished|restore: ERROR: (migration mismatch|decryption failed|backup incomplete|cannot))' "$TMP/restore.log" | sed 's/^/    /' || true
-  grep -E '^(psql: )?(ERROR|FATAL):' "$TMP/restore.log" | sed -E 's/^((psql: )?(ERROR|FATAL):[^:]*).*/    \1 (details hidden)/' | head -n 5 || true
+  sed 's/^Type the target host to confirm: //' "$TMP/restore.log" > "$TMP/restore.view"
+  grep -E '^(Decrypting|created_utc=|git_commit=|migration_version=|pg_dump=|server_major=|data_schemas=|Target host|Backup file|Restoring|Restore finished|restore: ERROR: (migration mismatch|decryption failed|backup incomplete|cannot))' "$TMP/restore.view" | sed 's/^/    /' || true
+  sed -n -E 's/^(psql:([^ ]*:[0-9]+:)? )?(ERROR|FATAL): +/\3: /p' "$TMP/restore.view" | head -n 5 | while IFS= read -r line; do
+    if printf '%s\n' "$line" | grep -qE '^ERROR: (column "[a-z0-9_]+" of relation "[a-z0-9_.]+" does not exist|(relation|schema) "[a-z0-9_.]+" does not exist|null value in column "[a-z0-9_]+" of relation "[a-z0-9_.]+" violates not-null constraint|new row for relation "[a-z0-9_.]+" violates check constraint "[a-z0-9_]+"|permission denied (for|to) [a-z0-9_ "]+|duplicate key value violates unique constraint "[a-z0-9_]+")$'; then
+      echo "    $line"; md "  - \`$line\`"
+    else echo "    ${line%%:*}: (message hidden, it could quote data)"; fi
+  done
 }
 RESTORE_OK=1
 printf '%s\n' "$HOST" | sh "$HERE/restore.sh" --file "$GPGFILE" --target "$TARGET" --prod-host "__restore_test_no_prod_host__" \
