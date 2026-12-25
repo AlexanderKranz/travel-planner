@@ -2,10 +2,11 @@
 
 Hours Alex spent on the Travel Planner. Newest day first; update the total when adding a row.
 
-**Total: 32 hours** (15 days)
+**Total: 32.5 hours** (16 days)
 
 | Date | Hours | Notes |
 |---|---|---|
+| 2026-12-25 | 0.5 | |
 | 2026-11-16 | 1 | |
 | 2026-11-15 | 1 | |
 | 2026-11-14 | 1 | |
