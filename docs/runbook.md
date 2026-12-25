@@ -136,7 +136,7 @@ Known caveats: custom roles' passwords are not in a backup; Storage files are no
 
 A backup that was never restored is only a hope. The workflow **Restore test** (`.github/workflows/restore-test.yml`) restores the newest nightly backup into a throwaway database on a GitHub runner and checks it. It never connects to the production database (it has no database secret; the script refuses non-local targets). Spec: `docs/specs/phase-6-restore-test.md`.
 
-**Last tested: not yet (update this line after each run: date, backup artifact name, PASS/FAIL).**
+**Last tested: 2026-12-25, `db-backup-20261225T071052Z`, PASS** (update this line after each run: date, backup artifact name, PASS/FAIL).
 
 How to run it:
 1. GitHub -> **Actions** -> **Restore test** -> **Run workflow** (branch `main`; leave "Backup artifact" empty for the newest, or enter a name like `db-backup-20261027T010009Z`) -> **Run workflow**.
@@ -160,10 +160,10 @@ If it fails (the failing line says which check):
 | `column ... of relation ... does not exist` (above `restore.sh failed`) | The test database's `auth` tables are older than production's. The step "Use the latest Auth release" should prevent this; compare its version with production's (`https://<ref>.supabase.co/auth/v1/health` with the publishable key as `apikey` header). |
 | `restore.sh failed` | The load itself failed and was rolled back. The line above it gives the reason when it holds only table, column or constraint names; other messages are hidden on purpose (they can quote data). Re-run locally (below) to see the full error on your own machine. |
 
-Run it on your own machine (for debugging; you need Docker, `brew install supabase/tap/supabase gnupg libpq`):
+Run it on your own machine (for debugging; you need Docker, `brew install supabase/tap/supabase gnupg libpq gh`, and `gh auth login` once):
 ```
-mkdir -p supabase/.temp && gh api repos/supabase/auth/releases/latest --jq .tag_name > supabase/.temp/gotrue-version   # current Auth, like production
-supabase start                      # empty local database with all migrations (check out the backup's commit first if it is old)
+mkdir -p supabase/.temp && gh api repos/supabase/auth/releases/latest --jq .tag_name > supabase/.temp/gotrue-version \
+  && supabase start                 # current Auth like production; empty local database with all migrations (check out the backup's commit first if it is old)
 export BACKUP_PASSPHRASE='...'      # leading space keeps it out of shell history
 scripts/backup/restore-test.sh --file ~/Downloads/<backup>.zip \
   --target 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
