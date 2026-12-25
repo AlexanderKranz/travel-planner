@@ -157,7 +157,8 @@ If it fails (the failing line says which check):
 | `row counts: N tables differ` | The restore lost or changed rows. Compare the table in the Summary to find the table. Do not trust the backup; run the nightly backup again and re-test. |
 | `RLS is NOT enabled on: <tables>` | Not a backup problem: a table in production has no Row-Level Security. Fix with a new migration (`alter table ... enable row level security` plus policies). |
 | `foreign keys: ... FK violation` | The data contains rows pointing at missing parents (names of the constraints are listed). Investigate in production (read-only) before relying on the backup. |
-| `restore.sh failed` | The load itself failed and was rolled back. Details are hidden on purpose (they can quote data). Re-run locally (below) to see the full error on your own machine. |
+| `column ... of relation ... does not exist` (above `restore.sh failed`) | The test database's `auth` tables are older than production's. The step "Use the latest Auth release" should prevent this; compare its version with production's (`https://<ref>.supabase.co/auth/v1/health` with the publishable key as `apikey` header). |
+| `restore.sh failed` | The load itself failed and was rolled back. The line above it gives the reason when it holds only table, column or constraint names; other messages are hidden on purpose (they can quote data). Re-run locally (below) to see the full error on your own machine. |
 
 Run it on your own machine (for debugging; you need Docker, `brew install supabase/tap/supabase gnupg libpq`):
 ```

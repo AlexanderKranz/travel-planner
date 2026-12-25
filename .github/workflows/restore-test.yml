@@ -76,6 +76,19 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
+      - name: Use the latest Auth release (production's auth tables are newer than the CLI's pinned ones)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # Hosted Supabase updates Auth by itself, and a new project (real restore) also starts on a current one.
+          # The backup names every auth column, so an older auth schema rejects it. The CLI reads this file.
+          v="$(gh api repos/supabase/auth/releases/latest --jq .tag_name)"
+          case "$v" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Unexpected Auth version"; exit 1 ;; esac
+          mkdir -p supabase/.temp
+          printf '%s' "$v" > supabase/.temp/gotrue-version
+          echo "Auth $v"
+
       - name: Start local Supabase (applies the migrations)
         run: supabase start -x "$SUPABASE_EXCLUDE"
 
@@ -224,6 +237,18 @@ jobs:
             echo "- Backup was made at commit \`$sha\`, migration \`$ver\`; the repo's latest migration is \`$latest\` ($newer newer migration(s) not in this backup)"
             echo
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Use the latest Auth release (production's auth tables are newer than the CLI's pinned ones)
+        working-directory: ${{ runner.temp }}/backup-src
+        run: |
+          set -eu
+          # Hosted Supabase updates Auth by itself, and a new project (real restore) also starts on a current one.
+          # The backup names every auth column, so an older auth schema rejects it. The CLI reads this file.
+          v="$(gh api repos/supabase/auth/releases/latest --jq .tag_name)"
+          case "$v" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Unexpected Auth version"; exit 1 ;; esac
+          mkdir -p supabase/.temp
+          printf '%s' "$v" > supabase/.temp/gotrue-version
+          echo "Auth $v"
 
       - name: Start throwaway Supabase at the backup's commit
         working-directory: ${{ runner.temp }}/backup-src
